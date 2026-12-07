@@ -14,7 +14,7 @@
     "@umbraco-cms/backoffice": "17.8.1",
     "typescript": "^6.0.3",
     "vite": "^8.3.6",
-    "vitest": "^4.0.0"
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@11.13.1"
 }
