@@ -50,5 +50,5 @@ dotnet run --project samples/TheBuilder.DeliveryApiInspector.Example -p:SampleUm
 To run it on Umbraco 19, which builds the sample for .NET 11:
 
 ```bash
-dotnet run --project samples/TheBuilder.DeliveryApiInspector.Example -p:SampleUmbracoVersion=19.0.0-rc2
+dotnet run --project samples/TheBuilder.DeliveryApiInspector.Example -p:SampleUmbracoVersion=19.0.0
 ```
