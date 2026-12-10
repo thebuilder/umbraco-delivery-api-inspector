@@ -16,11 +16,13 @@ public sealed class ExampleSeederComposer : IComposer
     {
         builder.Services.AddTransient<SeedWriter>();
 
-        // Handlers run in this order: ExampleSiteSeeder builds on what ExampleSeeder created.
+        // Handlers run in this order: ExampleSiteSeeder builds on what ExampleSeeder created. The API user
+        // comes before ExampleSiteSeeder, whose last log line CI waits for, so the end-to-end check can
+        // sign in as soon as that line is written.
         builder
             .AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, ExampleSeeder>()
-            .AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, ExampleSiteSeeder>()
             .AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, ExampleApiUserSeeder>()
+            .AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, ExampleSiteSeeder>()
             .AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, ExampleInstallSeeder>();
     }
 }

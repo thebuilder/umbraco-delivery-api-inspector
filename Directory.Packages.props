@@ -4,8 +4,10 @@
     <!-- Floating versions, so CI can build against the newest release of each major. -->
     <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
     <!-- The Umbraco versions the package supports. 17.4.0 is the floor the other TheBuilder packages share; earlier 17 releases bring
-         MailKit and MimeKit with advisories. CI overrides it to build the lowest release and
-         the newest of each major. -->
+         MailKit and MimeKit with advisories. Umbraco 17 and 18 run on .NET 10, Umbraco 19 on .NET 11
+         only, so each target framework gets its own range. CI overrides it to build the lowest
+         release and the newest of each major. -->
+    <UmbracoVersion Condition="'$(UmbracoVersion)' == '' and '$(TargetFramework)' == 'net11.0'">[19.0.0,20.0.0)</UmbracoVersion>
     <UmbracoVersion Condition="'$(UmbracoVersion)' == ''">[17.4.0,19.0.0)</UmbracoVersion>
     <!-- The sample site runs a fixed release rather than the lowest the range allows. Pass
          -p:SampleUmbracoVersion=18.3.1 to run it on Umbraco 18. -->
@@ -18,9 +20,15 @@
     <!-- Umbraco 17 brings MessagePack and System.Security.Cryptography.Pkcs/Xml below their fixes
          (NU1902, NU1903), so the package and the sample lift them for every site. -->
     <PackageVersion Include="MessagePack" Version="3.1.12" />
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
-    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.OpenApi" Version="2.12.2" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
+    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.14" />
+    <!-- Lifted above GHSA-47j5-f64q-w7xc and GHSA-jhxf-6qff-p2jg (December 2026): Umbraco 17 and 18 bring
+         Identity.Core below the fix, and the Microsoft.IdentityModel.Tokens that Umbraco's OpenIddict uses
+         brings Bcl.Cryptography 10.0.2, on Umbraco 19 too. -->
+    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" Condition="'$(TargetFramework)' != 'net11.0'" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.OpenApi" Version="2.13.0" />
     <!-- The sample only, which runs SQLite. -->
     <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
     <PackageVersion Include="Umbraco.Cms" Version="$(SampleUmbracoVersion)" />
