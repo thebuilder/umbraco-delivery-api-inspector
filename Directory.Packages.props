@@ -22,6 +22,12 @@
     <PackageVersion Include="MessagePack" Version="3.1.12" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.14" />
+    <!-- Lifted above GHSA-47j5-f64q-w7xc and GHSA-jhxf-6qff-p2jg (December 2026): Umbraco 17 and 18 bring
+         Identity.Core below the fix, and the Microsoft.IdentityModel.Tokens that Umbraco's OpenIddict uses
+         brings Bcl.Cryptography 10.0.2, on Umbraco 19 too. -->
+    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" Condition="'$(TargetFramework)' != 'net11.0'" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
     <PackageVersion Include="Microsoft.OpenApi" Version="2.13.0" />
     <!-- The sample only, which runs SQLite. -->
     <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
