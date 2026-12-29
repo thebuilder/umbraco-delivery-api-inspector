@@ -3,7 +3,7 @@
 import PageLayout from "blume/components/layout/PageLayout.astro";
 import data from "blume:data";
 import { loadUmbracoPackages } from "@thebuilder/umbraco-docs";
-import { EcosystemSection, InstallCommand, LandingHero, LandingRoot } from "@thebuilder/umbraco-docs/astro";
+import { EcosystemSection, InstallCommand, LandingFooter, LandingHero, LandingRoot } from "@thebuilder/umbraco-docs/astro";
 import HeroParticles from "@thebuilder/umbraco-docs/components/HeroParticles";
 
 import "./_home/home.css";
@@ -15,9 +15,6 @@ const ecosystemPackages = await loadUmbracoPackages();
 
 const { config } = data;
 const installCommand = "dotnet add package TheBuilder.DeliveryApiInspector";
-const repoUrl = inspectorPackage.links.github;
-const nugetUrl = inspectorPackage.links.nuget;
-const marketplaceUrl = inspectorPackage.links.marketplace;
 
 const features = [
   {
@@ -61,11 +58,11 @@ const features = [
       accent="right where you edit."
       description="An API tab on every document and media item in the backoffice, with the JSON a frontend gets for it."
       compatibility={inspectorPackage.compatibility}
+      github={inspectorPackage.links.github}
     >
       <HeroParticles slot="background" logo="/logo-mark.svg" />
       <Fragment slot="actions">
         <a class="button button--primary" href="/quickstart">Get started</a>
-        <a class="button button--secondary" href={repoUrl} rel="noopener">View on GitHub</a>
       </Fragment>
       <InstallCommand slot="install" command={installCommand} />
       <figure class="shell hero-demo reveal" style="--i: 6">
@@ -119,18 +116,5 @@ const features = [
   <!-- The demo is the package's own element, built by `pnpm --dir src/TheBuilder.DeliveryApiInspector/Client build:demo`. -->
   <script is:inline type="module" src="/demo/inspector-demo.js"></script>
 
-  <footer class="home-footer" slot="footer">
-    <div class="shell home-footer__inner">
-      <div>
-        <strong>Delivery API Inspector</strong>
-        <span>MIT licensed · built by <a href="https://github.com/thebuilder" rel="noopener">thebuilder</a></span>
-      </div>
-      <nav aria-label="Footer">
-        <a href="/overview">Docs</a>
-        <a href={repoUrl} rel="noopener">GitHub</a>
-        <a href={nugetUrl} rel="noopener">NuGet</a>
-        <a href={marketplaceUrl} rel="noopener">Marketplace</a>
-      </nav>
-    </div>
-  </footer>
+  <LandingFooter slot="footer" package={inspectorPackage} />
 </PageLayout>
