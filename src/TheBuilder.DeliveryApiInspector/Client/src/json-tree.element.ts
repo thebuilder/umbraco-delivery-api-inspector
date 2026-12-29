@@ -9,7 +9,7 @@ import {
   isImageUrl,
   pathKey,
   search,
-  type Change,
+  type Changes,
   type ItemKind,
   type Json,
   type Segment,
@@ -36,7 +36,7 @@ export interface TreeHits {
 export class JsonTreeElement extends LitElement {
   @property({ attribute: false }) data: Json = null;
   /** Draft against published, by path. When set, the tree opens exactly the changed branches. */
-  @property({ attribute: false }) changes?: Map<string, Change>;
+  @property({ attribute: false }) changes?: Changes;
   /** How a changed value shows: as a removed and an added line (diff), or old and new on one line (inline). */
   @property() changeStyle: "diff" | "inline" = "diff";
   /** How many levels are open, where a row has not been opened or closed by hand. */
@@ -65,7 +65,6 @@ export class JsonTreeElement extends LitElement {
   /** Rows that fold in the last drawing, how many were closed, and how many collapseAll would close. */
   #folding = { rows: 0, closed: 0, collapsible: 0 };
   #lastFold?: TreeFold | null = null;
-  #removedByParent = new Map<string, [Segment, Change][]>();
 
   /** Opens every row, or under a search every row it shows. */
   expandAll(): void {
@@ -96,13 +95,6 @@ export class JsonTreeElement extends LitElement {
     }
     if (changed.has("changes")) {
       this.#changedOpen = this.changes ? changedAncestors(this.changes) : new Set();
-      this.#removedByParent = new Map();
-      for (const [key, change] of this.changes ?? []) {
-        if (change.kind !== "removed") continue;
-        const path = JSON.parse(key) as Segment[];
-        const parent = pathKey(path.slice(0, -1));
-        this.#removedByParent.set(parent, [...(this.#removedByParent.get(parent) ?? []), [path[path.length - 1], change]]);
-      }
     }
     if (changed.has("data") || changed.has("query")) {
       const result = search(this.data, this.query.trim());
@@ -303,7 +295,7 @@ export class JsonTreeElement extends LitElement {
         line += lineCount(value);
         return;
       }
-      const change = this.changes?.get(keyString);
+      const change = this.changes?.marked.get(keyString);
       // In diff style a changed value is a published line taken away and a draft line added.
       const asLines = change?.kind === "changed" && this.changeStyle === "diff" && !isContainer(value);
       const hit = searching && this.#hitKeys.has(keyString);
@@ -353,9 +345,9 @@ export class JsonTreeElement extends LitElement {
       }
       line++;
       entries.forEach(([childKey, child], index) => walk(childKey, child, [...path, childKey], level + 1, value, key, index === entries.length - 1, pair, shown || hit));
-      for (const [removedKey, removed] of this.#removedByParent.get(keyString) ?? []) {
+      for (const [removedKey, removed] of this.changes?.removed.get(keyString) ?? []) {
         rows.push(html`<div class="row removed" role="treeitem" aria-level=${level + 1} data-block=${pair} style=${indent(level + 1)}>
-          ${lead(undefined)}<span class="code"><span class="key">${typeof removedKey === "number" ? removedKey : JSON.stringify(removedKey)}</span><span class="punct colon">:</span><span class="before">${preview(removed.before)}</span><span class="meta" data-text="Only in published"></span></span>
+          ${lead(undefined)}<span class="code"><span class="key">${typeof removedKey === "number" ? removedKey : JSON.stringify(removedKey)}</span><span class="punct colon">:</span><span class="before">${preview(removed)}</span><span class="meta" data-text="Only in published"></span></span>
         </div>`);
       }
       rows.push(html`<div class="row close" aria-hidden="true" data-block=${pair} data-close=${pair} style=${indent(level)}>
@@ -370,8 +362,8 @@ export class JsonTreeElement extends LitElement {
       ${lead(line++)}<span class="code">${bracket(rootStart, 0, rootPair)}</span></div>`);
     const top = children(this.data);
     top.forEach(([key, child], index) => walk(key, child, [key], 1, this.data, undefined, index === top.length - 1, rootPair, false));
-    for (const [removedKey, removed] of this.#removedByParent.get(pathKey([])) ?? []) {
-      rows.push(html`<div class="row removed" data-block=${rootPair} style=${indent(1)}>${lead(undefined)}<span class="code"><span class="key">${JSON.stringify(removedKey)}</span><span class="punct colon">:</span><span class="before">${preview(removed.before)}</span><span class="meta" data-text="Only in published"></span></span></div>`);
+    for (const [removedKey, removed] of this.changes?.removed.get(pathKey([])) ?? []) {
+      rows.push(html`<div class="row removed" data-block=${rootPair} style=${indent(1)}>${lead(undefined)}<span class="code"><span class="key">${JSON.stringify(removedKey)}</span><span class="punct colon">:</span><span class="before">${preview(removed)}</span><span class="meta" data-text="Only in published"></span></span></div>`);
     }
     rows.push(html`<div class="row root" aria-hidden="true" data-block=${rootPair} data-close=${rootPair} style=${indent(0)}>
       ${lead(total)}<span class="code">${bracket(rootEnd, 0, rootPair)}</span></div>`);
@@ -381,7 +373,7 @@ export class JsonTreeElement extends LitElement {
     const thumb = this._thumb
       ? html`<img class="thumb" popover="manual" alt="" src=${this._thumb.src} style="top:${this._thumb.top}px;left:${this._thumb.left}px" />`
       : nothing;
-    return html`${thumb}<style class="pair"></style><div class=${this.changes?.size ? "tree diff" : "tree"} role="tree" aria-label="Delivery API response"
+    return html`${thumb}<style class="pair"></style><div class=${this.changes?.count ? "tree diff" : "tree"} role="tree" aria-label="Delivery API response"
       style="--ln:${String(total).length}ch" @keydown=${this.#onKeydown}
       @mouseover=${this.#onPoint} @mouseleave=${() => this.#light(undefined)}
       @focusin=${(event: FocusEvent) => { (event.target as HTMLElement).setAttribute("tabindex", "0"); this.#onPoint(event); }}

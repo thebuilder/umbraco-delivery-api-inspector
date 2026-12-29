@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diff, formatPath, guidKind, isImageUrl, pathKey, search, type Json } from "../src/json.js";
+import { changedAncestors, diff, formatPath, guidKind, isImageUrl, pathKey, search, type Changes, type Json } from "../src/json.js";
 
 // A trimmed Delivery API response for a home page, as Umbraco 17 returns it.
 const home: Json = {
@@ -61,24 +61,67 @@ describe("search", () => {
   });
 });
 
+/** Changes by readable path, with what only published has under its parent's path. */
+const readable = (changes: Changes) => ({
+  ...Object.fromEntries([...changes.marked].map(([key, change]) => [formatPath(JSON.parse(key)), change])),
+  ...Object.fromEntries([...changes.removed].map(([key, removed]) => [`${formatPath(JSON.parse(key))} removed`, removed])),
+});
+
 describe("diff", () => {
   const published: Json = { name: "Home", updateDate: "2023-11-10T22:01:19", properties: { title: "Old", image: null, tags: ["a", "b"], hidden: true } };
   const draft: Json = { name: "Home", updateDate: "2023-11-10T23:14:28", properties: { title: "New", image: [{ id: "x" }], tags: ["a"], extra: 1 } };
 
   it("reports added, removed and changed entries by path, with the published value", () => {
-    const changes = diff(published, draft);
-    expect(Object.fromEntries([...changes].map(([key, change]) => [formatPath(JSON.parse(key)), change]))).toEqual({
+    expect(readable(diff(published, draft))).toEqual({
       updateDate: { kind: "changed", before: "2023-11-10T22:01:19" },
       "properties.title": { kind: "changed", before: "Old" },
       "properties.image": { kind: "changed", before: null },
-      "properties.tags[1]": { kind: "removed", before: "b" },
-      "properties.hidden": { kind: "removed", before: true },
+      "properties.tags removed": [[1, "b"]],
+      "properties removed": [["hidden", true]],
       "properties.extra": { kind: "added" },
     });
   });
 
   it("finds no changes between equal responses", () => {
-    expect(diff(home, structuredClone(home)).size).toBe(0);
+    expect(diff(home, structuredClone(home)).count).toBe(0);
+  });
+
+  const block = (id: string, text: string): Json => ({ content: { id, contentType: "text", properties: { text } }, settings: null });
+
+  it("marks only the block put in at the top, not the ones below it", () => {
+    const before = [block("a", "One"), block("b", "Two")];
+    const after = [block("new", "Zero"), block("a", "One"), block("b", "Two, edited")];
+    expect(readable(diff(before, after))).toEqual({
+      "[0]": { kind: "added" },
+      "[2].content.properties.text": { kind: "changed", before: "Two" },
+    });
+  });
+
+  it("shows a replaced item as removed and added, with both at the same index", () => {
+    const changes = diff([{ id: "a", name: "Old" }], [{ id: "b", name: "New" }]);
+    expect(readable(changes)).toEqual({ "[0]": { kind: "added" }, " removed": [[0, { id: "a", name: "Old" }]] });
+    expect(changes.count).toBe(2);
+  });
+
+  it("shows an item that moved, so a new order is never reported as no change", () => {
+    expect(readable(diff([{ id: "a" }, { id: "b" }, { id: "c" }], [{ id: "c" }, { id: "a" }, { id: "b" }]))).toEqual({
+      "[0]": { kind: "added" },
+      " removed": [[2, { id: "c" }]],
+    });
+  });
+
+  it("compares items without an id in order, between the ones that did not change", () => {
+    const before: Json = { links: [{ title: "Docs", url: "/a" }, { title: "Blog", url: "/b" }] };
+    const after: Json = { links: [{ title: "Guides", url: "/a" }, { title: "Blog", url: "/b" }, { title: "Shop", url: "/c" }] };
+    expect(readable(diff(before, after))).toEqual({
+      "links[0].title": { kind: "changed", before: "Docs" },
+      "links[2]": { kind: "added" },
+    });
+  });
+
+  it("opens the branches that hold a change, including one that only lost something", () => {
+    const changes = diff({ a: { tags: ["x"] }, b: { title: "Old" }, c: { same: 1 } }, { a: { tags: [] }, b: { title: "New" }, c: { same: 1 } });
+    expect(changedAncestors(changes)).toEqual(new Set([[], ["a"], ["a", "tags"], ["b"]].map(pathKey)));
   });
 });
 
