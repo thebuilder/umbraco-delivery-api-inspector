@@ -28,6 +28,10 @@
     <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" Condition="'$(TargetFramework)' != 'net11.0'" />
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <!-- Umbraco 17.4 to 17.6 and 18.0 to 18.1 bring an Examine that uses Lucene.Net 4.8.0-beta00017
+         (GHSA-6j76-xrvp-5rhc, GHSA-mggp-f2j5-mm3g and GHSA-m739-f9cm-66x2). From 3.10 it uses the
+         fixed beta00018. 3.10.1 is what Umbraco 17.9 and 18.4 require, so a lower one is a downgrade there. -->
+    <PackageVersion Include="Examine" Version="3.10.1" />
     <PackageVersion Include="Microsoft.OpenApi" Version="2.13.0" />
     <!-- The sample only, which runs SQLite. -->
     <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
