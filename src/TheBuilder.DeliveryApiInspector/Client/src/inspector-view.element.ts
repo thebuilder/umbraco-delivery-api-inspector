@@ -9,9 +9,10 @@ import { UMB_PROPERTY_DATASET_CONTEXT } from "@umbraco-cms/backoffice/property";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { UMB_THEME_CONTEXT } from "@umbraco-cms/backoffice/themes";
 import { api, backofficeOrigin, InspectorError, type InspectorConfig, type InspectorResponse } from "./api.js";
-import { diff, isContainer, type Change, type Json } from "./json.js";
+import { diff, isContainer, type Changes, type Json } from "./json.js";
 import type { TreeFold, TreeHits } from "./json-tree.element.js";
 import "./json-tree.element.js";
+import { listener } from "./listener.js";
 import { buildRequest, fitUrl, fullUrl, propertiesParam, toCurl, toFetch, type DeliveryRequest, type ItemType, type UrlParts } from "./request.js";
 
 type Mode = "draft" | "published" | "changes";
@@ -58,7 +59,7 @@ export class InspectorViewElement extends UmbElementMixin(LitElement) {
   @state() private _fold?: TreeFold;
 
   @state() private _response?: InspectorResponse;
-  @state() private _changes?: Map<string, Change>;
+  @state() private _changes?: Changes;
   @state() private _aliases: string[] = [];
   @state() private _error?: string;
   @state() private _loading = false;
@@ -71,7 +72,6 @@ export class InspectorViewElement extends UmbElementMixin(LitElement) {
   #notification?: typeof UMB_NOTIFICATION_CONTEXT.TYPE;
   #abort?: AbortController;
   #resize = new ResizeObserver(() => this.#fitUrl());
-  #reload = () => void this.#fetch();
 
   constructor() {
     super();
@@ -108,12 +108,8 @@ export class InspectorViewElement extends UmbElementMixin(LitElement) {
       this.observe(context.unique, (unique) => (this._id = unique ?? undefined), "_unique");
     });
     // Saving and publishing reload the item's structure; fetch again when they do.
-    this.consumeContext(UMB_ACTION_EVENT_CONTEXT, (context) => {
-      context?.removeEventListener(UmbRequestReloadStructureForEntityEvent.TYPE, this.#reload);
-      context?.removeEventListener(UmbRequestReloadChildrenOfEntityEvent.TYPE, this.#reload);
-      context?.addEventListener(UmbRequestReloadStructureForEntityEvent.TYPE, this.#reload);
-      context?.addEventListener(UmbRequestReloadChildrenOfEntityEvent.TYPE, this.#reload);
-    });
+    const reloadOn = listener([UmbRequestReloadStructureForEntityEvent.TYPE, UmbRequestReloadChildrenOfEntityEvent.TYPE], () => void this.#fetch());
+    this.consumeContext(UMB_ACTION_EVENT_CONTEXT, (context) => reloadOn(context));
     api.config().then(
       (config) => (this._config = config),
       (error: unknown) => (this._configError = error instanceof Error ? error.message : "Could not read the settings."),
@@ -381,7 +377,7 @@ export class InspectorViewElement extends UmbElementMixin(LitElement) {
                   title=${this._published ? "What frontends get today" : "Not published yet"} @click=${() => (this._mode = "published")}><span class="t">Published</span></button>
                 <button type="button" aria-pressed=${String(this._mode === "changes")} ?disabled=${!this._published}
                   title="What publishing the draft would change" @click=${() => (this._mode = "changes")}><span class="t">Changes</span>
-                  ${this._mode === "changes" && this._changes ? html`<span class="count"><span class="t">${this._changes.size}</span></span>` : nothing}</button>
+                  ${this._mode === "changes" && this._changes ? html`<span class="count"><span class="t">${this._changes.count}</span></span>` : nothing}</button>
               </span></div>`
             : nothing}
           ${isContent && this._mode === "changes"
@@ -468,7 +464,7 @@ export class InspectorViewElement extends UmbElementMixin(LitElement) {
 
   /** Whether the body shows the tree, rather than an error, a loader or a note that there are no changes. */
   get #showsTree(): boolean {
-    return !this._error && !!this._response && !(this._mode === "changes" && this._changes?.size === 0);
+    return !this._error && !!this._response && !(this._mode === "changes" && this._changes?.count === 0);
   }
 
   #hitsLabel() {

@@ -76,56 +76,120 @@ export function search(root: Json, query: string): { hits: Segment[][]; keep: Se
   return { hits, keep };
 }
 
-export type ChangeKind = "added" | "removed" | "changed";
+/** What a row in the draft is: only there, or a value that differs from the published one. */
+export type Change = { kind: "added" } | { kind: "changed"; before: Json };
 
-export interface Change {
-  kind: ChangeKind;
-  /** The published value, for removed and changed entries. */
-  before?: Json;
+/** What publishing a draft would change. */
+export interface Changes {
+  /** Added and changed values, by their path in the draft. */
+  marked: Map<string, Change>;
+  /** Values only in published, by the draft path of what held them, each with its published key. */
+  removed: Map<string, [Segment, Json][]>;
+  count: number;
 }
 
 /**
- * What changed from `before` (published) to `after` (draft), by path. A value whose type changes,
- * or any leaf that differs, is one change; containers of the same type are compared entry by entry.
+ * What changed from `before` (published) to `after` (draft). A value whose type changes, or any
+ * leaf that differs, is one change; containers of the same type are compared entry by entry, and
+ * lists item by item as pairItems lines them up.
  */
-export function diff(before: Json, after: Json): Map<string, Change> {
-  const changes = new Map<string, Change>();
+export function diff(before: Json, after: Json): Changes {
+  const changes: Changes = { marked: new Map(), removed: new Map(), count: 0 };
+  const mark = (path: Segment[], change: Change) => {
+    changes.marked.set(pathKey(path), change);
+    changes.count++;
+  };
+  const remove = (parent: Segment[], key: Segment, value: Json) => {
+    const at = pathKey(parent);
+    changes.removed.set(at, [...(changes.removed.get(at) ?? []), [key, value]]);
+    changes.count++;
+  };
   const walk = (a: Json, b: Json, path: Segment[]) => {
-    const sameShape = isContainer(a) && isContainer(b) && Array.isArray(a) === Array.isArray(b);
-    if (!sameShape) {
-      if (JSON.stringify(a) !== JSON.stringify(b)) {
-        changes.set(pathKey(path), { kind: "changed", before: a });
+    if (Array.isArray(a) && Array.isArray(b)) {
+      const pairs = pairItems(a, b);
+      const kept = new Set(pairs.values());
+      a.forEach((value, index) => {
+        if (!kept.has(index)) remove(path, index, value);
+      });
+      b.forEach((value, index) => {
+        const from = pairs.get(index);
+        if (from === undefined) mark([...path, index], { kind: "added" });
+        else walk(a[from], value, [...path, index]);
+      });
+    } else if (isContainer(a) && isContainer(b) && !Array.isArray(a) && !Array.isArray(b)) {
+      for (const [key, value] of Object.entries(a)) {
+        if (!Object.hasOwn(b, key)) remove(path, key, value);
       }
-      return;
-    }
-    const left = new Map(children(a));
-    const right = new Map(children(b));
-    for (const [key, value] of left) {
-      if (!right.has(key)) {
-        changes.set(pathKey([...path, key]), { kind: "removed", before: value });
+      for (const [key, value] of Object.entries(b)) {
+        if (Object.hasOwn(a, key)) walk(a[key], value, [...path, key]);
+        else mark([...path, key], { kind: "added" });
       }
-    }
-    for (const [key, value] of right) {
-      if (!left.has(key)) {
-        changes.set(pathKey([...path, key]), { kind: "added" });
-      } else {
-        walk(left.get(key)!, value, [...path, key]);
-      }
+    } else if (JSON.stringify(a) !== JSON.stringify(b)) {
+      mark(path, { kind: "changed", before: a });
     }
   };
   walk(before, after, []);
   return changes;
 }
 
-/** The paths under which something changed, so the Changes view can open exactly those. */
-export function changedAncestors(changes: Map<string, Change>): Set<string> {
-  const open = new Set<string>();
-  for (const key of changes.keys()) {
-    const path = JSON.parse(key) as Segment[];
-    for (let length = 0; length < path.length; length++) {
-      open.add(pathKey(path.slice(0, length)));
+/** The id of a picked item, or of a block's content. Undefined for anything else, such as a tag. */
+function itemId(item: Json): string | undefined {
+  if (!isContainer(item) || Array.isArray(item)) return undefined;
+  if (typeof item.id === "string") return item.id;
+  return item.content === undefined ? undefined : itemId(item.content);
+}
+
+/**
+ * Which published item each draft item is, by index, so an item put in at the top does not make
+ * every item below it look changed. Items are the same when their ids are, or without an id when
+ * they are equal, and the longest run in the same order is kept: an item that moved shows as
+ * removed and added. Items without an id between two that match are paired in order.
+ */
+function pairItems(before: Json[], after: Json[]): Map<number, number> {
+  const sign = (item: Json) => itemId(item) ?? JSON.stringify(item);
+  const a = before.map(sign);
+  const b = after.map(sign);
+  // The longest common subsequence: longest[i][j] is its length from a[i] and b[j] on.
+  const longest = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      longest[i][j] = a[i] === b[j] ? longest[i + 1][j + 1] + 1 : Math.max(longest[i + 1][j], longest[i][j + 1]);
     }
   }
+  const pairs = new Map<number, number>();
+  let looseBefore: number[] = [];
+  let looseAfter: number[] = [];
+  const pairLoose = () => {
+    looseAfter.slice(0, looseBefore.length).forEach((index, at) => pairs.set(index, looseBefore[at]));
+    looseBefore = [];
+    looseAfter = [];
+  };
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) {
+      pairLoose();
+      pairs.set(j++, i++);
+    } else if (j === b.length || (i < a.length && longest[i + 1][j] >= longest[i][j + 1])) {
+      if (itemId(before[i]) === undefined) looseBefore.push(i);
+      i++;
+    } else {
+      if (itemId(after[j]) === undefined) looseAfter.push(j);
+      j++;
+    }
+  }
+  pairLoose();
+  return pairs;
+}
+
+/** The paths under which something changed, so the Changes view can open exactly those. */
+export function changedAncestors(changes: Changes): Set<string> {
+  const open = new Set<string>();
+  const add = (path: Segment[]) => {
+    for (let length = 0; length <= path.length; length++) open.add(pathKey(path.slice(0, length)));
+  };
+  for (const key of changes.marked.keys()) add((JSON.parse(key) as Segment[]).slice(0, -1));
+  for (const key of changes.removed.keys()) add(JSON.parse(key) as Segment[]);
   return open;
 }
 
