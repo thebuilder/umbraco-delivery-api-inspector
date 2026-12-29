@@ -13,8 +13,8 @@
     "generate:demo": "pnpm --dir ../../src/TheBuilder.DeliveryApiInspector/Client build:demo"
   },
   "dependencies": {
-    "@thebuilder/umbraco-docs": "^1.13.0",
-    "blume": "^2.2.7",
+    "@thebuilder/umbraco-docs": "^1.14.0",
+    "blume": "^2.3.2",
     "vgpu": "^0.6.0"
   },
   "devDependencies": {
