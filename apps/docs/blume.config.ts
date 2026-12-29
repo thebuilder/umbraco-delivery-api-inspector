@@ -1,4 +1,4 @@
-import { docsTheme } from "@thebuilder/umbraco-docs";
+import { docsTheme, packageSoftware } from "@thebuilder/umbraco-docs";
 import { pageflock } from "@thebuilder/umbraco-docs/analytics";
 import { defineConfig } from "blume";
 import { vercel } from "blume/analytics";
@@ -45,6 +45,8 @@ export default defineConfig({
     // Package-owned cards are generated into public/og before Blume builds.
     // Disable Blume's generated /og routes so it cannot overwrite them.
     og: { enabled: false },
+    // Tells search engines and AI agents what the package is, what it needs and where to get it.
+    software: packageSoftware(inspectorPackage),
   },
   analytics: [vercel(), pageflock("delivery-api-inspector-thebuilder-dk")],
   // The docs family's shared accent and fonts, so every package site looks alike.
