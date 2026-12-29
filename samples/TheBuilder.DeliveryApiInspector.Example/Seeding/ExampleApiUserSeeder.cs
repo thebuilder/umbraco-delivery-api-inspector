@@ -3,6 +3,7 @@ using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Security.OperationStatus;
 using Umbraco.Cms.Core.Services;
@@ -31,6 +32,7 @@ public static class ExampleApiUser
 internal sealed class ExampleApiUserSeeder(
     IRuntimeState runtimeState,
     IUserService userService,
+    ICoreScopeProvider scopeProvider,
     IBackOfficeUserClientCredentialsManager clientCredentialsManager,
     ILogger<ExampleApiUserSeeder> logger)
     : INotificationAsyncHandler<UmbracoApplicationStartedNotification>
@@ -53,8 +55,7 @@ internal sealed class ExampleApiUserSeeder(
             UserName = "e2e@example.invalid",
             UserGroupKeys = new HashSet<Guid> { Constants.Security.AdminGroupKey },
         };
-        Attempt<UserCreationResult, UserOperationStatus> created =
-            await userService.CreateAsync(Constants.Security.SuperUserKey, user, approveUser: true);
+        Attempt<UserCreationResult, UserOperationStatus> created = await CreateUser(user);
         if (created.Success is false)
         {
             throw new InvalidOperationException($"Creating the API user failed: {created.Status}");
@@ -66,5 +67,18 @@ internal sealed class ExampleApiUserSeeder(
         {
             throw new InvalidOperationException($"Adding client credentials to the API user failed: {credentials.Result}");
         }
+    }
+
+    // Creating a user reads before it writes. On SQLite, when Umbraco's startup work commits in between,
+    // that write fails as "database is locked" however long it waits, and the site is never seeded.
+    // Taking a write lock first makes the transaction a writer before it reads anything.
+    private async Task<Attempt<UserCreationResult, UserOperationStatus>> CreateUser(UserCreateModel user)
+    {
+        using ICoreScope scope = scopeProvider.CreateCoreScope();
+        scope.WriteLock(Constants.Locks.KeyValues);
+        Attempt<UserCreationResult, UserOperationStatus> created =
+            await userService.CreateAsync(Constants.Security.SuperUserKey, user, approveUser: true);
+        scope.Complete();
+        return created;
     }
 }
