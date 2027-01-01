@@ -2,7 +2,7 @@
 title: Troubleshooting
 description: What to check when the API tab is missing or shows an error.
 seo:
-  image: /og/troubleshooting.png
+  image: /og/v2/troubleshooting.png
 ---
 
 ## The API tab is missing

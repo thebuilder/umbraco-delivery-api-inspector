@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 232 232">
+  <!-- logo-mark.svg redrawn for 16px: no glow, bolder braces, less margin and only the picked row. -->
+  <g fill="none" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M78 32Q48 32 48 66V100Q48 120 29 128Q48 136 48 156V190Q48 224 78 224" stroke="#5468e8"/>
+    <path d="M178 32Q208 32 208 66V100Q208 120 227 128Q208 136 208 156V190Q208 224 178 224" stroke="#d452a8"/>
+  </g>
+  <rect x="84" y="106" width="88" height="44" rx="14" fill="#9657d2"/>
+</svg>

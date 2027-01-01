@@ -4,16 +4,18 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm run generate:demo && blume dev",
-    "build": "pnpm run generate:brand && pnpm run generate:og && pnpm run generate:demo && blume build",
+    "build": "pnpm run generate:icons && pnpm run generate:brand && pnpm run generate:og && pnpm run generate:demo && blume build",
     "check": "blume check",
     "generate:brand": "node scripts/generate-brand.mjs",
     "screenshots": "node scripts/screenshots.mjs",
+    "generate:icons": "umbraco-docs-icons",
     "generate:og": "umbraco-docs-og",
+    "check:icons": "umbraco-docs-icons --check",
     "check:og": "umbraco-docs-og --check",
     "generate:demo": "pnpm --dir ../../src/TheBuilder.DeliveryApiInspector/Client build:demo"
   },
   "dependencies": {
-    "@thebuilder/umbraco-docs": "^1.15.0",
+    "@thebuilder/umbraco-docs": "^1.16.0",
     "blume": "^2.3.2",
     "vgpu": "^0.6.0"
   },
